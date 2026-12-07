@@ -102,3 +102,24 @@ class TutorRecording(Base):
     attempt = Column(Integer, primary_key=True)
     media_type = Column(String(24), nullable=False)
     audio = Column(LargeBinary, nullable=False)
+
+
+class ExternalLearningSession(Base):
+    __tablename__ = "external_learning_sessions"
+
+    id = Column(String(36), primary_key=True)
+    topic_id = Column(String(240), nullable=False)
+    created_at = Column(String, nullable=False, index=True)
+    context = Column(JSON, nullable=False)
+    drive_context_id = Column(String(128))
+    imported_at = Column(String)
+    drive_result_id = Column(String(128))
+    drive_result_version = Column(String(64))
+    archived_at = Column(String)
+
+
+class LearningDriveSync(Base):
+    __tablename__ = "learning_drive_sync"
+
+    kind = Column(String(24), primary_key=True)
+    synced_at = Column(String, nullable=False)

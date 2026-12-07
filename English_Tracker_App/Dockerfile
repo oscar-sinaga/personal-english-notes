@@ -17,7 +17,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends fonts-dejavu-co
     && mkdir /state /library && chown 10001:10001 /state
 COPY backend/requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
-COPY backend/*.py backend/toc.json ./
+COPY backend/*.py backend/toc.json backend/learning_books.json ./
+COPY frontend/src/syllabus.json docs/PANDUAN_FITUR.md ./
 COPY --from=frontend /build/dist /app/public/
 ENV TRACKER_STATE_DIR=/state \
     TRACKER_BOOK_PATH=/library/anderson.pdf \

@@ -2,3 +2,8 @@
 __pycache__/
 *.pyc
 /Materi Credit Scoring/**/*.pdf
+
+# Local Google Drive authorization
+.drive-auth/
+client_secret_*.json
+english-notes-oauth.json

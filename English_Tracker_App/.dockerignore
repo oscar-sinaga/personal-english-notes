@@ -4,6 +4,10 @@ backend/**
 !backend/*.py
 !backend/requirements.txt
 !backend/toc.json
+!backend/learning_books.json
+!docs/
+docs/**
+!docs/PANDUAN_FITUR.md
 !frontend/
 frontend/**
 !frontend/package.json

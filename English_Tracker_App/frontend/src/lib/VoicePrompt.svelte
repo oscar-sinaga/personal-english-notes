@@ -1,4 +1,5 @@
 <script>
+  import { copyText } from './clipboard.js';
   export let topic;
   export let lesson = undefined;
   export let draftSource = undefined;
@@ -44,14 +45,9 @@
 
   async function copy() {
     const text = prompt;
-    try {
-      await navigator.clipboard.writeText(text);
-      copied = text;
-      showPrompt = false;
-    } catch {
-      copied = undefined;
-      showPrompt = true;
-    }
+    const success = await copyText(text);
+    copied = success ? text : undefined;
+    showPrompt = !success;
   }
 </script>
 

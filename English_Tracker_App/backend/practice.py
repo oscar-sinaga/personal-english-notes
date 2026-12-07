@@ -12,7 +12,7 @@ from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.orm import Session
 
 from database import SessionLocal, get_db
-from models import PracticeEntry, StudySession, TutorPractice
+from models import ExternalLearningSession, PracticeEntry, StudySession, TutorPractice
 
 
 router = APIRouter(prefix="/api")
@@ -91,7 +91,8 @@ def list_practice(
     entries = db.scalars(filtered_entries(filters).offset(filters.offset).limit(51)).all()
     page = entries[:50]
     guided = set(db.scalars(
-        select(TutorPractice.entry_id).where(TutorPractice.entry_id.in_([row.id for row in page]))
+        select(TutorPractice.entry_id).where(TutorPractice.entry_id.in_([row.id for row in page]),
+            TutorPractice.entry_id.not_in(select(ExternalLearningSession.id)))
     )) if page else set()
     return {
         "items": [{**serialize(row), "guided": row.id in guided} for row in page],
@@ -102,7 +103,7 @@ def list_practice(
 @router.put("/practice/{entry_id}")
 def save_practice(entry_id: UUID, data: PracticeInput, db: Annotated[Session, Depends(get_db)]):
     key = str(entry_id)
-    if db.get(TutorPractice, key) is not None:
+    if db.get(TutorPractice, key) is not None and db.get(ExternalLearningSession, key) is None:
         raise HTTPException(409, "Open Study details to view this saved tutor exercise.")
     entry = write_practice(key, data, db)
     db.commit()

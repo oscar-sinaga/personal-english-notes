@@ -1,0 +1,196 @@
+{
+  "anderson": {
+    "title": "Credit Intelligence and Modelling: Many Paths through the Forest of Credit Rating and Scoring",
+    "author": "Raymond A. Anderson",
+    "edition": "2nd edition",
+    "year": 2022,
+    "sha256": "8600ad1f640821c80b23edca2cb86465b21a383adce43ad4be84eabda7d2bc5b",
+    "pages": 934,
+    "chapters": [
+      [
+        36,
+        "1: Credit Intelligence"
+      ],
+      [
+        82,
+        "2: Predictive Modelling Overview"
+      ],
+      [
+        128,
+        "3: Retail Credit"
+      ],
+      [
+        156,
+        "4: Business Credit"
+      ],
+      [
+        194,
+        "5: Side Histories"
+      ],
+      [
+        236,
+        "6: Credit—A Microhistory"
+      ],
+      [
+        278,
+        "7: The Birth of Modern Credit Intelligence"
+      ],
+      [
+        316,
+        "8: The Dawn of Credit Scoring"
+      ],
+      [
+        350,
+        "9: Front-Door"
+      ],
+      [
+        400,
+        "10: Back-Door"
+      ],
+      [
+        440,
+        "11: Stats & Maths & Unicorns"
+      ],
+      [
+        470,
+        "12: Borrowed Measures"
+      ],
+      [
+        514,
+        "13: Practical Application"
+      ],
+      [
+        538,
+        "14: Predictive Modelling Techniques"
+      ],
+      [
+        582,
+        "15: Project Management"
+      ],
+      [
+        612,
+        "16: Data Acquisition—Observation"
+      ],
+      [
+        632,
+        "17: Data Acquisition—Performance"
+      ],
+      [
+        650,
+        "18: Target Definition"
+      ],
+      [
+        670,
+        "19: File Assembly"
+      ],
+      [
+        686,
+        "20: Sample Selection"
+      ],
+      [
+        702,
+        "21: Data Transformation"
+      ],
+      [
+        722,
+        "22: Segmentation"
+      ],
+      [
+        740,
+        "23: Reject-Inference"
+      ],
+      [
+        776,
+        "24: Model Training"
+      ],
+      [
+        806,
+        "25: Scaling and Banding"
+      ],
+      [
+        830,
+        "26: Finalization"
+      ]
+    ],
+    "printed_page_ranges": [
+      [
+        36,
+        934,
+        1
+      ]
+    ]
+  },
+  "siddiqi": {
+    "title": "Intelligent Credit Scoring: Building and Implementing Better Credit Risk Scorecards",
+    "author": "Naeem Siddiqi",
+    "edition": "2nd edition (authorized India edition)",
+    "year": 2017,
+    "sha256": "1527255aa3e9b22f8449f3027e6e4bf03850567fc3488fb2b47c52e4a13f6020",
+    "pages": 460,
+    "chapters": [
+      [
+        21,
+        "Chapter 1: Introduction"
+      ],
+      [
+        39,
+        "Chapter 2: Scorecard Development: The People and the Process"
+      ],
+      [
+        55,
+        "Chapter 3: Designing the Infrastructure for Scorecard Development"
+      ],
+      [
+        65,
+        "Chapter 4: Scorecard Development Process, Stage 1: Preliminaries and Planning"
+      ],
+      [
+        83,
+        "Chapter 5: Managing the Risks of In-House Scorecard Development"
+      ],
+      [
+        93,
+        "Chapter 6: Scorecard Development Process, Stage 2: Data Review and Project Parameters"
+      ],
+      [
+        139,
+        "Chapter 7: Default Defi nition under Basel"
+      ],
+      [
+        151,
+        "Chapter 8: Scorecard Development Process, Stage 3: Development Database Creation"
+      ],
+      [
+        169,
+        "Chapter 9: Big Data: Emerging Technology for Today’s Credit Analyst"
+      ],
+      [
+        193,
+        "Chapter 10: Scorecard Development Process, Stage 4: Scorecard Development"
+      ],
+      [
+        285,
+        "Chapter 11: Scorecard Development Process, Stage 5: Scorecard Management Reports"
+      ],
+      [
+        295,
+        "Chapter 12: Scorecard Development Process, Stage 6: Scorecard Implementation"
+      ],
+      [
+        339,
+        "Chapter 13 Validating Generic Vendor Scorecards"
+      ],
+      [
+        379,
+        "Chapter 14: Scorecard Development Process, Stage 7: Post-implementation"
+      ]
+    ],
+    "printed_page_ranges": [
+      [
+        21,
+        459,
+        1
+      ]
+    ]
+  }
+}

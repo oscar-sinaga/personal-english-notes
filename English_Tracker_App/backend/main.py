@@ -19,6 +19,7 @@ from database import get_db
 from practice import PracticeInput, router as practice_router, save_practice
 from settings import BACKEND_DIR, INDEX_PATH, book_path
 import subscription
+from external_learning import router as external_learning_router
 from tutor import router as tutor_router
 
 
@@ -30,6 +31,7 @@ app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(practice_router)
 app.include_router(subscription.router)
 app.include_router(tutor_router)
+app.include_router(external_learning_router)
 
 
 def configured_api_key():

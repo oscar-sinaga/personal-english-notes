@@ -69,6 +69,17 @@
     return () => window.removeEventListener('beforeunload', warnUnsaved);
   });
 
+  export function voiceReading() {
+    if (!reading) return null;
+    return {
+      book: sourceBook,
+      pdf_page: Number(sourcePage) || null,
+      excerpt: excerpt.trim() || null,
+      explanation: summary ? summary.concept : null,
+      explain_it_back: takes.find(take => take.transcript.trim())?.transcript.trim().slice(0, 4000) || null,
+    };
+  }
+
   export function canLeave() {
     if (busy) {
       status = 'Wait for the current request to finish before leaving this exercise.';

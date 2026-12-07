@@ -1,0 +1,23 @@
+[Unit]
+Description=Folder-scoped Google Drive exchange for English Notes
+ConditionPathExists=/etc/oscar-english-notes-drive/oauth.json
+
+[Service]
+Type=exec
+User=oscar-notes-drive
+StateDirectory=oscar-english-notes-drive
+StateDirectoryMode=0700
+LoadCredential=oauth.json:/etc/oscar-english-notes-drive/oauth.json
+ExecStart=/usr/bin/python3 -B /srv/oscar/english-notes-drive/drive_gateway.py
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+PrivateTmp=yes
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=strict
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+UMask=0077
+MemoryMax=96M
+TasksMax=8
+RuntimeMaxSec=90s

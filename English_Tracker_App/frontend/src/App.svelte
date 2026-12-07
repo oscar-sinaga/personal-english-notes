@@ -7,6 +7,7 @@
   import 'katex/dist/katex.min.css';
   import DailyPractice from './lib/DailyPractice.svelte';
   import BookReader from './lib/BookReader.svelte';
+  import ChatGPTVoicePractice from './lib/ChatGPTVoicePractice.svelte';
   import Lexicon from './lib/Lexicon.svelte';
   import PracticeJournal from './lib/PracticeJournal.svelte';
   import StudyTutor from './lib/StudyTutor.svelte';
@@ -90,6 +91,8 @@
   let workspaceContent;
   let voiceTutor;
   let readingTutor;
+  let externalVoice;
+  let lastVoiceReading;
   let guidedKey = 0;
   const guidedModes = { Speaking: 'speaking', Listening: 'listening', 'Credit Risk': 'case' };
 
@@ -504,9 +507,23 @@
     if (appMode === mode) return;
     const tutor = appMode === 'reading' ? readingTutor : voiceTutor;
     if (tutor?.canLeave() === false) return;
+    if (appMode === 'reading') lastVoiceReading = readingTutor?.voiceReading();
     appMode = mode;
     await tick();
     workspaceContent?.focus();
+  }
+
+  function openExternalVoice(fromReading = false) {
+    const source = fromReading ? readingTutor?.voiceReading() || (selectedBook ? {
+      book: selectedBook, pdf_page: desktopReading ? null : bookPages[selectedBook],
+    } : null) : lastVoiceReading;
+    externalVoice.open(selectedTopic || 'General', source);
+  }
+
+  function refreshAfterVoiceSave() {
+    fetchSessionStats();
+    fetchWeeklyStats();
+    fetchVocab();
   }
 
   async function setReadingNotes(open) {
@@ -1012,6 +1029,9 @@
   </form>
 {/snippet}
 
+<ChatGPTVoicePractice bind:this={externalVoice} timerRunning={timerActive || elapsedSessionSeconds > 0}
+  afterSave={refreshAfterVoiceSave} />
+
 {#if showPracticeJournal}
   <PracticeJournal close={() => showPracticeJournal = false} openEntry={openPractice} />
 {/if}
@@ -1088,6 +1108,10 @@
               </select>
             </div>
           </div>
+          {#if practice.skill === 'Speaking'}
+            <button type="button" class="ui-button mb-3" aria-haspopup="dialog"
+              on:click={() => openExternalVoice()}>ChatGPT Voice Practice</button>
+          {/if}
           {#if guidedModes[practice.skill]}
             {#key guidedKey}
               <StudyTutor bind:this={voiceTutor} initialMode={guidedModes[practice.skill]} aiEnabled={subscriptionAI}
@@ -1276,6 +1300,9 @@
           <StudyTutor bind:this={readingTutor} initialMode="excerpt" aiEnabled={subscriptionAI}
             topicId={selectedTopic || 'General'} topicLabel={topicNames[selectedTopic] || selectedTopic || 'Credit risk'}
             book={selectedBook || 'anderson'} page={desktopReading ? null : bookPages[selectedBook]} />
+
+          <button type="button" class="ui-button" aria-haspopup="dialog"
+            on:click={() => openExternalVoice(true)}>ChatGPT Voice Practice</button>
 
           {@render lexicon()}
 
