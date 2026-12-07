@@ -373,6 +373,15 @@
                 <label class="ui-label">Original spoken answer<textarea class={input} rows="3" bind:value={answer.original_answer}></textarea></label>
                 <label class="flex items-center gap-2 text-sm"><input type="checkbox" bind:checked={answer.transcript_uncertain} /> Transcript uncertain</label>
                 <label class="ui-label">Credit risk feedback<textarea class={input} rows="2" bind:value={answer.technical_feedback}></textarea></label>
+                <label class="ui-label">Technical assessment
+                  <select class={input} bind:value={answer.technical_assessment}>
+                    <option value={null}>Unassessed</option>
+                    <option value="discussed">Discussed</option>
+                    <option value="demonstrated" disabled={answer.transcript_uncertain || !answer.original_answer}>Demonstrated in this answer</option>
+                    <option value="partial" disabled={answer.transcript_uncertain || !answer.original_answer}>Partially demonstrated</option>
+                    <option value="needs_review" disabled={answer.transcript_uncertain || !answer.original_answer}>Needs review</option>
+                  </select>
+                </label>
                 <label class="ui-label">English feedback<textarea class={input} rows="2" bind:value={answer.english_feedback}></textarea></label>
                 <label class="ui-label">Corrected answer<textarea class={input} rows="2" bind:value={answer.corrected_answer}></textarea></label>
               </fieldset>

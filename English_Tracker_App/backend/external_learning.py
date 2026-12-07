@@ -80,6 +80,7 @@ class QuestionAnswer(StrictModel):
     question: Text | None = None
     original_answer: Text | None = None
     technical_feedback: Text | None = None
+    technical_assessment: Literal["demonstrated", "partial", "needs_review", "discussed"] | None = None
     english_feedback: Text | None = None
     corrected_answer: Text | None = None
     transcript_uncertain: StrictBool | None = None
@@ -281,7 +282,7 @@ RESULT_EXAMPLE = {
     "schema_version": "1.0", "provider": "ChatGPT", "mode": "voice", "started_at": None,
     "duration_minutes": None, "questions_and_answers": [
         {"question": None, "original_answer": None, "technical_feedback": None,
-         "english_feedback": None, "corrected_answer": None, "transcript_uncertain": None}
+         "english_feedback": None, "corrected_answer": None, "transcript_uncertain": None, "technical_assessment": None}
     ],
     "technical_misconceptions": [],
     "grammar_corrections": [{"original": "", "correction": "", "explanation": None}],
@@ -293,7 +294,7 @@ RESULT_EXAMPLE = {
 def context_markdown(context):
     example = {**RESULT_EXAMPLE, **{key: context[key] for key in
                ("session_id", "topic", "source_references", "learning_objective")}}
-    public_context = {key: value for key, value in context.items() if key != "request_hash"}
+    public_context = {key: value for key, value in context.items() if key not in {"request_hash", "verified_assessments"}}
     return ("# CURRENT_CONTEXT\n\n"
             "Act as my English speaking and credit risk tutor. Ask one short question at a time. "
             "Wait for my answer. Check my technical understanding separately from my English, explain why "
@@ -302,7 +303,9 @@ def context_markdown(context):
             "When I say Finish session, produce a single JSON object with the keys below, retaining the "
             "session ID and references exactly. Include only actual questions, answers and feedback. "
             "Use null or empty lists for unknown information, including duration. Mark uncertain transcripts. "
-            "Separate demonstrated understanding from discussion. Remove empty example array items. "
+            "For technical_assessment use demonstrated, partial, or needs_review only when the original answer supports it. "
+            "Use discussed for topics discussed without an assessable answer, or null when unsure. "
+            "Remove empty example array items. "
             "Make the JSON downloadable as a session result.\n\n"
             "```json\n" + json.dumps(example, ensure_ascii=False, indent=2) + "\n```\n\n"
             "## Learning context\n\n```json\n" +
@@ -466,6 +469,14 @@ def section(title, values, prefix="- "):
     return ("## " + title + "\n" + "\n".join(prefix + value for value in values)) if values else ""
 
 
+def reviewed_assessment(item):
+    if not item.technical_assessment:
+        return None
+    if not item.original_answer or item.transcript_uncertain is not False:
+        return "discussed"
+    return item.technical_assessment
+
+
 def journal_fields(row, result):
     questions, original, feedback, corrected = [], [], [], []
     for number, item in enumerate(result.questions_and_answers, 1):
@@ -474,8 +485,10 @@ def journal_fields(row, result):
         if item.original_answer:
             label = " [transcript uncertain]" if item.transcript_uncertain else ""
             original.append(f"{number}.{label} {item.original_answer}")
-        if item.technical_feedback or item.english_feedback:
+        if item.technical_feedback or item.english_feedback or item.technical_assessment:
+            assessment = reviewed_assessment(item)
             feedback.append(join_blocks([f"### Answer {number}",
+                "Technical assessment: " + assessment if assessment else "",
                 (("Credit risk: " if item.original_answer and not item.transcript_uncertain
                   else "Credit risk discussion: ") + item.technical_feedback) if item.technical_feedback else "",
                 "English: " + item.english_feedback if item.english_feedback else ""]))
@@ -487,7 +500,8 @@ def journal_fields(row, result):
     source = source_label(references[0]) if references else ""
     grammar = [f"{g.original} → {g.correction}" + (f" ({g.explanation})" if g.explanation else "")
                for g in result.grammar_corrections if g.original and g.correction]
-    feedback = join_blocks([result.session_summary, *feedback,
+    started = "Session started: " + result.started_at.astimezone(WIB).isoformat() if result.started_at else ""
+    feedback = join_blocks([result.session_summary, started, *feedback,
         section("Credit risk misconceptions", result.technical_misconceptions, "Misconception: "),
         section("Grammar corrections", grammar, "Grammar: "),
         section("Speaking observations", result.speaking_observations),
@@ -601,6 +615,8 @@ def confirm(data: Confirm, db: DB):
     if data.schedule_review:
         add_review(db, row, data.result)
     row.imported_at = timestamp()
+    counts = Counter(filter(None, map(reviewed_assessment, data.result.questions_and_answers)))
+    row.context = {**row.context, "verified_assessments": dict(counts)}
     if data.drive_file:
         row.drive_result_id = data.drive_file.file_id
         row.drive_result_version = data.drive_file.version
@@ -656,7 +672,16 @@ def progress(db):
         PracticeEntry.status == "completed").order_by(PracticeEntry.updated_at.desc()).limit(30)).all()
     recent = feedback_with_grammar(db, recent_entries)
     pending = due_reviews(db)
-    demonstrated = feedback_notes(recent, "Credit risk: ")
+    evidence = {}
+    confirmed = db.scalars(select(ExternalLearningSession).join(
+        PracticeEntry, PracticeEntry.id == ExternalLearningSession.id
+    ).where(PracticeEntry.context == "Study", PracticeEntry.status == "completed")
+        .order_by(ExternalLearningSession.imported_at.desc()).limit(30))
+    for session in confirmed:
+        evidence.setdefault(session.topic_id, Counter()).update(session.context.get("verified_assessments", {}))
+    mastery = [f"{topic}: {counts['demonstrated']} demonstrated, {counts['partial']} partial, "
+               f"{counts['needs_review']} need review, {counts['discussed']} discussed."
+               for topic, counts in evidence.items() if counts][:12]
     recommended = feedback_notes(recent, "Next learning objective: ")
     next_step = pending[0]["question"] if pending else recommended[0] if recommended else (
         "Practise the last concept with a new synthetic scenario and explain the reasoning."
@@ -670,9 +695,9 @@ def progress(db):
         section("Completed syllabus topics", studied) or "## Completed syllabus topics\nNone marked complete.",
         section("Recurring grammar mistakes", [f"{x['note']} ({x['practice_count']} entries)"
             for x in repeated_feedback(recent, "Grammar: ")]) or "## Recurring grammar mistakes\nNo repeated notes recorded.",
-        section("Assessment evidence from submitted answers", demonstrated)
-        or "## Assessment evidence from submitted answers\nNo technical feedback recorded.",
-        "These are recorded observations. Review the linked Journal to evaluate mastery.",
+        section("Concept mastery evidence by topic", mastery)
+        or "## Concept mastery evidence by topic\nNo reviewed answer assessments recorded.",
+        "Counts cover recent reviewed answers in the Study Journal. A discussion does not demonstrate mastery.",
         section("Pending review", [item["question"] for item in pending]) or "## Pending review\nNone due today.",
         "## Recommended next session\n" + next_step,
     ]) + "\n"

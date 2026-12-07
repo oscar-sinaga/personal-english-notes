@@ -35,7 +35,7 @@ Gunakan checkout yang cocok dengan revisi image yang dipush. Verifikasi Python h
 sudo install -d -m 0755 /srv/oscar/english-notes-drive
 sudo install -m 0644 deploy/tencent/drive_gateway.py /srv/oscar/english-notes-drive/drive_gateway.py
 sudo install -d -m 0750 -o root -g oscar-job-ai /srv/oscar/workspaces/english-notes/state/.drive
-sudo install -m 0644 deploy/tencent/oscar-english-notes-drive.sysusers /etc/sysusers.d/oscar-english-notes-drive.conf
+sudo install -D -m 0644 deploy/tencent/oscar-english-notes-drive.sysusers /etc/sysusers.d/oscar-english-notes-drive.conf
 sudo systemd-sysusers /etc/sysusers.d/oscar-english-notes-drive.conf
 sudo install -m 0644 deploy/tencent/oscar-english-notes-drive.socket /etc/systemd/system/
 sudo install -m 0644 deploy/tencent/oscar-english-notes-drive@.service /etc/systemd/system/

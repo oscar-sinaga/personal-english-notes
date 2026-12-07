@@ -77,7 +77,7 @@ class ExternalLearningTests(unittest.TestCase):
             "questions_and_answers": [{"question": "What is PD?", "original_answer": "It are the chance of default.",
                                        "corrected_answer": "It is the probability of default.",
                                        "technical_feedback": "Correct concept", "english_feedback": "Use is.",
-                                       "transcript_uncertain": False}],
+                                       "technical_assessment": "demonstrated", "transcript_uncertain": False}],
             "grammar_corrections": [{"original": "it are", "correction": "it is", "explanation": "Singular subject"}],
             "review_topics": ["Probability of default"], "session_summary": "Practised PD",
             **kwargs,
@@ -190,6 +190,19 @@ class ExternalLearningTests(unittest.TestCase):
             self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(len(self.journal()), 1)
         self.assertEqual(self.client.get(BASE + "/sessions/stats").json()["total_minutes"], before + 4)
+
+    def test_progress_makes_no_mastery_claim_from_uncertain_transcripts(self):
+        self.prepare()
+        report = self.report()
+        report["questions_and_answers"].append({
+            "question": "What is LGD?", "original_answer": "Uncertain transcription",
+            "technical_assessment": "demonstrated", "transcript_uncertain": True,
+        })
+        response = self.post("/confirm", {"result": report})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(self.post("/progress/sync", {}).status_code, 200)
+        self.assertIn(f"{self.topic}: 1 demonstrated, 0 partial, 0 need review, 1 discussed.",
+                      self.drive.writes["Learning_Progress.md"])
 
     def test_progress_backup_excludes_work_text_and_preserves_csv_escaping(self):
         for context, answer in (("Work", "FIXTURE_PRIVATE_WORK"), ("Study", "=Formula literal")):
