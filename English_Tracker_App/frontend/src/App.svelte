@@ -123,12 +123,23 @@
   let studyReader;
   let notesButton;
   let showReadingHeader = false;
+  let studyToolbarHidden = false;
+  let studyToolbarButton;
+  let studyToolbarIcon;
+  let studyToolbarPosition;
+  let studyToolbarDrag;
+  let draggedStudyToolbar = false;
+  let viewportWidth = 0;
+  let viewportHeight = 0;
+  $: studyToolbarX = Math.max(8, Math.min(studyToolbarPosition?.x ?? viewportWidth - 64, viewportWidth - 52));
+  $: studyToolbarY = Math.max(8, Math.min(studyToolbarPosition?.y ?? viewportHeight - 64, viewportHeight - 52));
   let browserFullscreenAvailable = false;
   let browserPdf;
   let browserPdfStatus = '';
   $: compactReading = appMode === 'reading' && nativePdfAvailable;
   $: desktopReading = compactReading && useBrowserPdf;
-  $: headerVisible = !compactReading || showReadingHeader;
+  $: focusReading = appMode === 'reading' && studyToolbarHidden;
+  $: headerVisible = !focusReading && (!compactReading || showReadingHeader);
   $: selectedBook = books?.[currentBook] ? currentBook : Object.keys(bookTitles).find(book => books?.[book]);
 
   $: pdfUrl = selectedBook ? `${API_URL}/pdf?book=${selectedBook}` : '';
@@ -201,6 +212,52 @@
     } catch {
       browserPdfStatus = 'Open the PDF in its own tab to use your browser’s full screen.';
     }
+  }
+
+  async function setStudyToolbarHidden(hidden) {
+    studyToolbarHidden = hidden;
+    await tick();
+    (hidden ? studyToolbarIcon : studyToolbarButton)?.focus({ preventScroll: true });
+  }
+
+  function startStudyToolbarDrag(event) {
+    if (!event.isPrimary || event.button !== 0) return;
+    draggedStudyToolbar = false;
+    studyToolbarDrag = {
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      left: studyToolbarX,
+      top: studyToolbarY,
+    };
+    if (event.pointerType === 'mouse') event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function moveStudyToolbar(event) {
+    if (studyToolbarDrag?.id !== event.pointerId) return;
+    const dx = event.clientX - studyToolbarDrag.x;
+    const dy = event.clientY - studyToolbarDrag.y;
+    if (!draggedStudyToolbar && Math.hypot(dx, dy) < 6) return;
+    draggedStudyToolbar = true;
+    studyToolbarPosition = {
+      x: Math.max(8, Math.min(studyToolbarDrag.left + dx, viewportWidth - 52)),
+      y: Math.max(8, Math.min(studyToolbarDrag.top + dy, viewportHeight - 52)),
+    };
+  }
+
+  function finishStudyToolbarPointer(event) {
+    if (studyToolbarDrag?.id !== event.pointerId) return;
+    if (event.pointerType !== 'mouse' && !draggedStudyToolbar) setStudyToolbarHidden(false);
+    endStudyToolbarDrag(event);
+  }
+
+  function endStudyToolbarDrag(event) {
+    if (studyToolbarDrag?.id === event.pointerId) studyToolbarDrag = null;
+  }
+
+  function openStudyToolbar(event) {
+    if (!draggedStudyToolbar || event.detail === 0) setStudyToolbarHidden(false);
+    draggedStudyToolbar = false;
   }
 
   function switchPdfReader() {
@@ -532,7 +589,7 @@
     showCompanion = open;
     await tick();
     if (open) readingTutor?.focusLesson();
-    else notesButton?.focus();
+    else (studyToolbarHidden ? studyToolbarIcon : notesButton)?.focus();
   }
 
   async function askAboutPdf(quote) {
@@ -1036,7 +1093,9 @@
   <PracticeJournal close={() => showPracticeJournal = false} openEntry={openPractice} />
 {/if}
 
-<div class="app-shell" class:reading-shell={appMode === 'reading'} class:compact-reader={compactReading}
+<svelte:window bind:innerWidth={viewportWidth} bind:innerHeight={viewportHeight} />
+
+<div class="app-shell" class:reading-shell={appMode === 'reading'} class:compact-reader={compactReading || focusReading} class:focus-reading={focusReading}
   style:cursor={isResizingCompanion ? 'col-resize' : undefined}>
   <a class="ui-button ui-primary skip-link" inert={readerExpanded} href="#workspace-content">Skip to content</a>
   {#if headerVisible}
@@ -1203,12 +1262,13 @@
     {#if appMode === 'reading'}
     <div class="flex-1 min-h-0 flex gap-2 pb-4 w-full" bind:this={readingLayout}
       style:pointer-events={isResizingCompanion ? 'none' : undefined}
-      style:padding-bottom={compactReading ? 0 : undefined}>
+      style:padding-bottom={compactReading || focusReading ? 0 : undefined}>
       
       <!-- PDF Viewer Area -->
       <section class="min-w-0 flex-1 flex-col relative lg:h-full lg:overflow-hidden {showCompanion ? 'hidden lg:flex' : 'flex'}">
         
-        <div class="mb-2 flex shrink-0 flex-wrap items-center gap-2" inert={readerExpanded}>
+        <div id="study-toolbar" class="mb-2 shrink-0 flex-wrap items-center gap-2"
+          class:flex={!focusReading} class:hidden={focusReading} inert={readerExpanded}>
           {#if selectedBook}
           <div class="flex flex-wrap gap-1 rounded-lg border border-slate-800 p-0.5" role="group" aria-label="Credit risk books">
             {#each Object.entries(bookTitles) as [book, title]}
@@ -1252,8 +1312,31 @@
               </button>
             </div>
           {/if}
+          <button type="button" class="ui-button ui-quiet"
+            bind:this={studyToolbarButton} on:click={() => setStudyToolbarHidden(true)}>
+            Hide study toolbar
+          </button>
         </div>
-        {#if browserPdfStatus && desktopReading}
+        {#if focusReading && !readerExpanded}
+          <!-- Keep pointer events in the app while crossing the browser PDF iframe. -->
+          {#if studyToolbarDrag && draggedStudyToolbar}
+            <div class="fixed inset-0 z-40" aria-hidden="true"></div>
+          {/if}
+          <button type="button" class="ui-button ui-primary fixed z-50 size-11 touch-none select-none p-0"
+            class:cursor-grabbing={!!studyToolbarDrag} class:cursor-grab={!studyToolbarDrag}
+            style:left={studyToolbarX + 'px'} style:top={studyToolbarY + 'px'}
+            bind:this={studyToolbarIcon} aria-label="Show study toolbar" aria-expanded="false"
+            aria-controls="study-toolbar" title="Show study toolbar · drag to move"
+            on:pointerdown={startStudyToolbarDrag} on:pointermove={moveStudyToolbar}
+            on:pointerup={finishStudyToolbarPointer} on:pointercancel={endStudyToolbarDrag}
+            on:lostpointercapture={endStudyToolbarDrag}
+            on:click={openStudyToolbar}>
+            <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path d="M5 6h14M5 12h14M5 18h14" />
+            </svg>
+          </button>
+        {/if}
+        {#if browserPdfStatus && desktopReading && !focusReading}
           <p role="status" class="mb-2 text-sm text-slate-300">{browserPdfStatus}</p>
         {/if}
         {#if selectedBook}

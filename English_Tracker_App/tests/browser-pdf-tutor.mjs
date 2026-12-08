@@ -50,7 +50,33 @@ try {
     if (request.method() === "POST" && request.url().endsWith("/tutor/excerpt")) requests++;
   });
   await read(desktop);
-  await desktop.locator('iframe[title="Anderson PDF"]').waitFor();
+  const browserPdf = desktop.locator('iframe[title="Anderson PDF"]');
+  await browserPdf.waitFor();
+  const initialPdfHeight = (await browserPdf.boundingBox()).height;
+  const pdfElement = await browserPdf.elementHandle();
+  const showToolbar = button(desktop, "Show study toolbar");
+  await button(desktop, "Show header").click();
+  await button(desktop, "Hide study toolbar").click();
+  assert.equal(await desktop.locator("#tracker-header").count(), 0);
+  assert.equal(await button(desktop, "Study reader").isVisible(), false);
+  assert.ok((await browserPdf.boundingBox()).height > initialPdfHeight);
+  assert.equal(await browserPdf.evaluate((element, original) => element === original, pdfElement), true);
+
+  const initialIcon = await showToolbar.boundingBox();
+  await desktop.mouse.move(initialIcon.x + 22, initialIcon.y + 22);
+  await desktop.mouse.down();
+  await desktop.mouse.move(220, 180, { steps: 12 });
+  await desktop.mouse.up();
+  const movedIcon = await showToolbar.boundingBox();
+  assert.ok(Math.abs(movedIcon.x - 198) < 2);
+  assert.ok(Math.abs(movedIcon.y - 158) < 2);
+  await showToolbar.click();
+  assert.equal(await desktop.locator("#tracker-header").isVisible(), true);
+  await button(desktop, "Hide header").click();
+  await button(desktop, "Hide study toolbar").click();
+  assert.deepEqual(await showToolbar.boundingBox(), movedIcon);
+  await desktop.keyboard.press("Enter");
+  assert.equal(await button(desktop, "Hide study toolbar").evaluate(el => el === document.activeElement), true);
   await button(desktop, "Study reader").click();
   await button(desktop, "Next").click();
   await highlight(desktop, andersonQuote);
@@ -100,6 +126,22 @@ try {
   });
   await read(phone);
   await button(phone, "Next").tap();
+  await button(phone, "Hide study toolbar").tap();
+  assert.equal(await phone.locator("#tracker-header").count(), 0);
+  const phoneIcon = button(phone, "Show study toolbar");
+  const initialPhoneIcon = await phoneIcon.boundingBox();
+  const touch = await phone.context().newCDPSession(phone);
+  const start = { x: initialPhoneIcon.x + 22, y: initialPhoneIcon.y + 22 };
+  await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [start] });
+  await touch.send("Input.dispatchTouchEvent", {
+    type: "touchMove", touchPoints: [{ x: start.x - 100, y: start.y - 100 }],
+  });
+  await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  assert.ok((await phoneIcon.boundingBox()).x < initialPhoneIcon.x - 90);
+  await touch.detach();
+  await phoneIcon.tap();
+  await button(phone, "Hide study toolbar").waitFor();
+  assert.equal(await phone.getByRole("spinbutton", { name: "Page number" }).inputValue(), "2");
   const pageText = button(phone, "Page text");
   await phone.locator(".textLayer span").filter({ hasText: andersonQuote }).waitFor();
   await pageText.focus();

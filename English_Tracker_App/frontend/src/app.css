@@ -44,6 +44,8 @@ body {
 
 .reading-shell { display: flex; flex-direction: column; }
 .compact-reader { height: 100dvh; padding: .5rem; }
+.focus-reading { padding: 0; }
+.focus-reading .reader-viewport { height: auto; min-height: 0; flex: 1; }
 
 @media (min-width: 64rem) {
   .reading-shell { height: 100dvh; }
