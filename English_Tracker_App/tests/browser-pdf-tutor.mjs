@@ -75,6 +75,17 @@ try {
   await button(desktop, "Hide header").click();
   await button(desktop, "Hide study toolbar").click();
   assert.deepEqual(await showToolbar.boundingBox(), movedIcon);
+  const floatingNotes = button(desktop, "Reading notes");
+  const notesIcon = await floatingNotes.boundingBox();
+  await desktop.mouse.move(notesIcon.x + 22, notesIcon.y + 22);
+  await desktop.mouse.down();
+  await desktop.mouse.move(notesIcon.x + 102, notesIcon.y + 82, { steps: 8 });
+  await desktop.mouse.up();
+  assert.ok((await floatingNotes.boundingBox()).x > notesIcon.x + 70);
+  await floatingNotes.click();
+  await desktop.getByRole("heading", { name: "Reading Companion" }).waitFor();
+  await button(desktop, "Close notes").click();
+  await showToolbar.focus();
   await desktop.keyboard.press("Enter");
   assert.equal(await button(desktop, "Hide study toolbar").evaluate(el => el === document.activeElement), true);
   await button(desktop, "Study reader").click();
@@ -139,6 +150,9 @@ try {
   await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   assert.ok((await phoneIcon.boundingBox()).x < initialPhoneIcon.x - 90);
   await touch.detach();
+  await button(phone, "Reading notes").tap();
+  await phone.getByRole("heading", { name: "Reading Companion" }).waitFor();
+  await button(phone, "Back to PDF").tap();
   await phoneIcon.tap();
   await button(phone, "Hide study toolbar").waitFor();
   assert.equal(await phone.getByRole("spinbutton", { name: "Page number" }).inputValue(), "2");

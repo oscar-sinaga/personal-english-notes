@@ -126,12 +126,13 @@
   let studyToolbarHidden = false;
   let studyToolbarButton;
   let studyToolbarIcon;
+  let floatingNotesButton;
   let studyToolbarPosition;
   let studyToolbarDrag;
   let draggedStudyToolbar = false;
   let viewportWidth = 0;
   let viewportHeight = 0;
-  $: studyToolbarX = Math.max(8, Math.min(studyToolbarPosition?.x ?? viewportWidth - 64, viewportWidth - 52));
+  $: studyToolbarX = Math.max(8, Math.min(studyToolbarPosition?.x ?? viewportWidth - 112, viewportWidth - 100));
   $: studyToolbarY = Math.max(8, Math.min(studyToolbarPosition?.y ?? viewportHeight - 64, viewportHeight - 52));
   let browserFullscreenAvailable = false;
   let browserPdf;
@@ -240,14 +241,14 @@
     if (!draggedStudyToolbar && Math.hypot(dx, dy) < 6) return;
     draggedStudyToolbar = true;
     studyToolbarPosition = {
-      x: Math.max(8, Math.min(studyToolbarDrag.left + dx, viewportWidth - 52)),
+      x: Math.max(8, Math.min(studyToolbarDrag.left + dx, viewportWidth - 100)),
       y: Math.max(8, Math.min(studyToolbarDrag.top + dy, viewportHeight - 52)),
     };
   }
 
-  function finishStudyToolbarPointer(event) {
+  function finishStudyToolbarPointer(event, activate) {
     if (studyToolbarDrag?.id !== event.pointerId) return;
-    if (event.pointerType !== 'mouse' && !draggedStudyToolbar) setStudyToolbarHidden(false);
+    if (event.pointerType !== 'mouse' && !draggedStudyToolbar) activate();
     endStudyToolbarDrag(event);
   }
 
@@ -255,8 +256,8 @@
     if (studyToolbarDrag?.id === event.pointerId) studyToolbarDrag = null;
   }
 
-  function openStudyToolbar(event) {
-    if (!draggedStudyToolbar || event.detail === 0) setStudyToolbarHidden(false);
+  function activateStudyControl(event, activate) {
+    if ((!event.pointerType || event.pointerType === 'mouse') && (!draggedStudyToolbar || event.detail === 0)) activate();
     draggedStudyToolbar = false;
   }
 
@@ -589,7 +590,7 @@
     showCompanion = open;
     await tick();
     if (open) readingTutor?.focusLesson();
-    else (studyToolbarHidden ? studyToolbarIcon : notesButton)?.focus();
+    else (studyToolbarHidden ? floatingNotesButton : notesButton)?.focus();
   }
 
   async function askAboutPdf(quote) {
@@ -1322,19 +1323,30 @@
           {#if studyToolbarDrag && draggedStudyToolbar}
             <div class="fixed inset-0 z-40" aria-hidden="true"></div>
           {/if}
-          <button type="button" class="ui-button ui-primary fixed z-50 size-11 touch-none select-none p-0"
-            class:cursor-grabbing={!!studyToolbarDrag} class:cursor-grab={!studyToolbarDrag}
-            style:left={studyToolbarX + 'px'} style:top={studyToolbarY + 'px'}
-            bind:this={studyToolbarIcon} aria-label="Show study toolbar" aria-expanded="false"
-            aria-controls="study-toolbar" title="Show study toolbar · drag to move"
-            on:pointerdown={startStudyToolbarDrag} on:pointermove={moveStudyToolbar}
-            on:pointerup={finishStudyToolbarPointer} on:pointercancel={endStudyToolbarDrag}
-            on:lostpointercapture={endStudyToolbarDrag}
-            on:click={openStudyToolbar}>
-            <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-              <path d="M5 6h14M5 12h14M5 18h14" />
-            </svg>
-          </button>
+          <div class="fixed z-50 flex gap-1" style:left={studyToolbarX + 'px'} style:top={studyToolbarY + 'px'}>
+            {#snippet floatingControl(label, controls, expanded, isToolbar, activate, iconPath)}
+              <button type="button" class="ui-button ui-primary size-11 touch-none select-none p-0"
+                class:cursor-grabbing={!!studyToolbarDrag} class:cursor-grab={!studyToolbarDrag}
+                bind:this={() => isToolbar ? studyToolbarIcon : floatingNotesButton, element => {
+                  if (isToolbar) studyToolbarIcon = element;
+                  else floatingNotesButton = element;
+                }}
+                aria-label={label} aria-expanded={expanded} aria-controls={controls} title={label + ' · drag to move'}
+                on:pointerdown={startStudyToolbarDrag} on:pointermove={moveStudyToolbar}
+                on:pointerup={event => finishStudyToolbarPointer(event, activate)} on:pointercancel={endStudyToolbarDrag}
+                on:lostpointercapture={endStudyToolbarDrag}
+                on:click={event => activateStudyControl(event, activate)}>
+                <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d={iconPath} />
+                </svg>
+              </button>
+            {/snippet}
+            {@render floatingControl(showCompanion ? 'Hide reading notes' : 'Reading notes',
+              companionOpened ? 'reading-companion' : undefined, showCompanion, false,
+              () => setReadingNotes(!showCompanion), 'M6 3h9l4 4v14H6zM14 3v5h5M9 12h7m-7 4h7')}
+            {@render floatingControl('Show study toolbar', 'study-toolbar', false, true,
+              () => setStudyToolbarHidden(false), 'M5 6h14M5 12h14M5 18h14')}
+          </div>
         {/if}
         {#if browserPdfStatus && desktopReading && !focusReading}
           <p role="status" class="mb-2 text-sm text-slate-300">{browserPdfStatus}</p>
