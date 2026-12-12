@@ -169,6 +169,12 @@ class ExternalLearningTests(unittest.TestCase):
         response = self.post("/confirm", {"result": report, "timer_session_id": timer})
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(self.journal()[0]["session_id"], timer)
+        def occurrences():
+            cards = self.client.get(BASE + "/study-progress").json()["cards"]
+            return next(c["occurrences"] for c in cards if c["original"] == "it are")
+        count = occurrences()
+        self.post("/confirm", {"result": report, "timer_session_id": timer})
+        self.assertEqual(occurrences(), count)
         self.assertEqual(self.client.get(BASE + "/sessions/stats").json()["total_minutes"], before)
 
     def test_overlap_does_not_create_a_duplicate_timer_entry(self):

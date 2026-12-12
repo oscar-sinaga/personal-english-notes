@@ -10,6 +10,7 @@
   import ChatGPTVoicePractice from './lib/ChatGPTVoicePractice.svelte';
   import Lexicon from './lib/Lexicon.svelte';
   import PracticeJournal from './lib/PracticeJournal.svelte';
+  import StudyProgress from './lib/StudyProgress.svelte';
   import StudyTutor from './lib/StudyTutor.svelte';
   import { apiUrl as API_URL, contexts, requestJson, saveEntry, skills, statuses } from './practice.js';
 
@@ -149,6 +150,65 @@
   let companionWidth = 384;
   let readingLayout;
   let isResizingCompanion = false;
+  let progressPanel;
+  let positionsReady = false;
+  let savedPages = {};
+  let pageTimer;
+  let pageError = '';
+  let pageWrite = Promise.resolve();
+  function savePage(book, page) {
+    const write = pageWrite.catch(() => {}).then(async () => {
+      await requestJson('/study-progress/reading', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({book, page}), keepalive: true
+      });
+      savedPages = { ...savedPages, [book]: page };
+      pageError = '';
+    });
+    pageWrite = write;
+    return write;
+  }
+  function trackPage(book, page, active, stored) {
+    if (!active || !book || !page || page === stored) return;
+    clearTimeout(pageTimer);
+    pageTimer = setTimeout(() => savePage(book, page).catch(e => pageError = e.message), 650);
+  }
+  $: trackPage(selectedBook, bookPages[selectedBook],
+    positionsReady && appMode === 'reading' && !desktopReading, savedPages[selectedBook]);
+
+  function resumeBook(book, page) {
+    if (voiceTutor?.canLeave() === false || readingTutor?.canLeave() === false) return false;
+    currentBook = book;
+    bookPages[book] = page;
+    appMode = 'reading';
+    return true;
+  }
+
+  function personalPractice(skill, title, prompt, interview = false) {
+    if (!openPractice(null)) return false;
+    if (historyDialog.open) historyDialog.close();
+    if (assistantDialog.open) assistantDialog.close();
+    practice = { ...practice, skill, ...(skill === 'Writing' ? {source: title, prompt: prompt.slice(0, 5000)} : {}) };
+    tick().then(() => {
+      if (skill === 'Speaking') voiceTutor?.startPrompt(title, prompt, interview);
+      else focusPracticeEditor();
+    });
+    return true;
+  }
+  function fromHistory(item, skill) {
+    const task = skill === 'Speaking' ? 'Explain this in your own words and give one practical example.'
+      : 'Write a short response in your own words. Include one example.';
+    const prompt = task + '\n' + item.input_text.slice(0, 1800) + '\nReference\n' + item.response_text.slice(0, 1200);
+    personalPractice(skill, 'AI history · ' + item.interaction_type, prompt);
+  }
+  function readingNotes() {
+    const selection = readingTutor?.voiceReading();
+    const sameBook = selection?.book === selectedBook;
+    progressPanel.open('Reading progress', {
+      book: selectedBook, page: (sameBook && selection.pdf_page) || (!desktopReading && bookPages[selectedBook]),
+      original: (sameBook && selection.excerpt) || '', improved: (sameBook && selection.explanation) || ''
+    });
+  }
   let historyDialog;
   let historyError = '';
 
@@ -185,6 +245,11 @@
     fetchVocab();
     fetchSessionStats();
     fetchWeeklyStats();
+    requestJson('/study-progress/reading').then(pages => {
+      savedPages = pages;
+      if (appMode !== 'reading') bookPages = { ...bookPages, ...pages };
+      positionsReady = true;
+    }).catch(e => pageError = e.message);
     requestJson('/config').then(config => {
       aiEnabled = config.ai_enabled;
       transcriptionEnabled = config.transcription_enabled ?? config.ai_enabled;
@@ -1045,6 +1110,11 @@
         </label>
       </div>
     </details>
+    {#if logContent && (practice.revision || practice.feedback)}
+      <button type="button" class="ui-button justify-self-start" on:click={() => progressPanel.open('Mistake bank', {
+        original: logContent, improved: practice.revision || practice.feedback
+      })}>Save correction</button>
+    {/if}
     {#if grammarError}<p role="alert" class="text-sm text-rose-200">{grammarError}</p>{/if}
     {#if grammarResult}
       <section class="rounded-lg border border-slate-700 bg-slate-950 p-4" aria-label="Grammar feedback">
@@ -1087,6 +1157,8 @@
   </form>
 {/snippet}
 
+<StudyProgress bind:this={progressPanel} practice={personalPractice} {savePage} resume={resumeBook}
+  books={bookTitles} available={books} />
 <ChatGPTVoicePractice bind:this={externalVoice} timerRunning={timerActive || elapsedSessionSeconds > 0}
   afterSave={refreshAfterVoiceSave} />
 
@@ -1133,6 +1205,11 @@
   {#if appMode === 'dashboard'}
     <div class="study-layout">
       <div class="study-column">
+        <div class="ui-card flex flex-wrap items-center justify-between gap-3">
+          <div><h2 class="ui-title">Personal practice</h2>
+            <p class="mt-1 text-sm text-slate-300">Daily review, interviews, speaking and reading</p></div>
+          <button class="ui-button ui-primary" aria-haspopup="dialog" on:click={() => progressPanel.open()}>My progress</button>
+        </div>
         <DailyPractice start={startDailyPractice} />
         <section class="ui-card practice-editor" id="practice-editor" aria-labelledby="practice-editor-title">
           <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1282,6 +1359,10 @@
               {/if}
             {/each}
           </div>
+          {/if}
+          {#if selectedBook}
+            <button class="ui-button" aria-haspopup="dialog" on:click={readingNotes}>Reading progress</button>
+            {#if pageError}<span class="text-sm text-rose-200" role="alert">{pageError}</span>{/if}
           {/if}
           {#if selectedBook && nativePdfAvailable}
             <button type="button" class="ui-button" class:ui-primary={desktopReading}
@@ -1637,6 +1718,15 @@
             <p class="mt-1 text-sm text-slate-400">{new Date(item.created_at).toLocaleString()}</p>
             <p class="my-3 whitespace-pre-wrap wrap-anywhere border-l-2 border-slate-600 pl-3 text-sm text-slate-200">{item.input_text}</p>
             <div class="markdown-body text-sm leading-relaxed text-slate-300">{@html renderMarkdown(item.response_text)}</div>
+            <div class="ui-actions mt-3">
+              <button class="ui-button ui-primary" on:click={() => fromHistory(item, 'Speaking')}>Practise speaking</button>
+              <button class="ui-button" on:click={() => fromHistory(item, 'Writing')}>Practise writing</button>
+              <button class="ui-button" on:click={() => {
+                historyDialog.close();
+                if (assistantDialog.open) assistantDialog.close();
+                progressPanel.open('Mistake bank', {original: item.input_text, improved: item.response_text});
+              }}>Save correction</button>
+            </div>
           </article>
         {:else}
           <p class="text-sm text-slate-300">No matching interactions.</p>

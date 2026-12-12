@@ -147,3 +147,18 @@ Buka **Practice Editor → Speaking → ChatGPT Voice Practice**. Dari PDF, buka
 Di **Progress & references**, **Sync Learning Progress** memperbarui ringkasan progres dan CSV Practice Journal konteks **Study** di folder **05 - Progress & Backup**. **Sync references and syllabus** memperbarui panduan, syllabus, metadata buku, dan metode belajar di folder **01 - References**. PDF tetap di perpustakaan Tencent. Catat hanya materi pribadi dan kasus sintetis dalam data yang diekspor. Entri Journal dan durasi tersimpan di Tencent. Sesi Voice tidak otomatis menandai syllabus selesai atau mengubah PGPA.
 
 Pelajari [otorisasi, pemasangan, dan rollback broker Drive](../deploy/tencent/GOOGLE_DRIVE.md) jika status koneksi masih terputus.
+
+## Latihan personal dan progres
+
+- Buka **History** untuk memakai pertanyaan lama sebagai latihan Speaking atau Writing. Baca jawaban AI sebagai referensi lalu jawab dengan kata-kata sendiri. Tombol **Save correction** membuka formulir untuk memeriksa koreksi sebelum menyimpannya.
+- **My progress → Today** memilih Speaking atau Writing berdasarkan jumlah latihan selesai tujuh hari terakhir. Latihan memakai kartu yang jatuh tempo, mendahulukan kesalahan yang belum dikuasai dan sering muncul.
+- Di **Mistake bank**, simpan kalimat dan koreksi atau kosakata serta artinya. Pola sama dihitung lagi ketika muncul kembali. Setelah mengonfirmasi laporan Voice, koreksi grammar dan kosakata yang dipilih juga masuk ke sini. Pilih **Review again** atau **Remembered** setelah mencoba menjawab sendiri.
+- **Mock interview** menyediakan pertanyaan dalam bahasa Inggris untuk Credit Risk Analyst, Data Analyst, dan Credit Risk Manager. Pilih pertanyaan, jawab dengan rekaman atau teks, lalu simpan ke Journal. Gunakan umpan balik tutor jika tersedia.
+- **Speaking progress** membandingkan dua latihan selesai dari 100 latihan terakhir. Rekaman tersedia jika pernah disimpan lewat tutor. Teks hasil impor Voice tidak menyertakan audio.
+- **Reading progress** menyimpan posisi per buku, kutipan, serta konsep yang perlu diulang. Study reader menyimpan halaman otomatis. Saat memakai PDF bawaan browser, isi sendiri nomor halaman lalu pilih **Save page**.
+
+## ChatGPT Voice dan Google Drive
+
+Buka **ChatGPT Voice Practice**. Aplikasi memeriksa Drive pribadi saat dibuka. Pilih **Prepare** untuk menyiapkan sesi dan menyinkronkan CURRENT_CONTEXT.md jika sinkronisasi aktif. Gunakan konteks terbaru untuk belajar, lalu simpan laporan JSON sesi di Session Results. Buka **Import result** untuk melihat hasil di Drive. Tinjau isi dan waktu belajar sebelum mengonfirmasi penyimpanan ke Journal. Berkas yang berhasil diproses dipindahkan ke arsip bila tersedia. Impor ulang ID sesi yang sama tidak menggandakan latihan.
+
+Jika Drive tidak tersedia, salin konteks dari layar sesi, lalu unggah .json atau tempel teks JSON lewat **Import result → Import ChatGPT Learning Result**. Pertahankan session_id dari sesi yang disiapkan. Periksa pratinjau sebelum menyimpan. Fitur ini tetap bekerja tanpa Drive.

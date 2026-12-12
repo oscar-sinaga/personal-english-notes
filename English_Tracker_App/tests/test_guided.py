@@ -161,6 +161,50 @@ class GuidedTests(unittest.TestCase):
         self.assertIn("Raw draft", self.client.get(BASE + "/practice/export.csv?topic=legacy").text)
 
 
+    def test_progress_recurrence_and_review(self):
+        url = BASE + "/study-progress"
+        for word in ("One Pattern", "one  pattern"):
+            response = self.client.post(url + "/cards", json={
+                "kind": "Grammar", "original": word, "improved": "Revised pattern."
+            })
+            self.assertEqual(response.status_code, 200)
+        card = self.client.get(url).json()["cards"][0]
+        self.assertEqual(card["occurrences"], 2)
+        path = url + "/cards/" + str(card["id"])
+        review = {"version": card["version"], "remembered": True}
+        self.assertEqual(self.client.put(path, json=review).status_code, 200)
+        self.assertEqual(self.client.put(path, json=review).status_code, 409)
+        updated = self.client.get(url).json()
+        self.assertEqual(updated["cards"][0]["streak"], 1)
+        self.assertGreater(updated["cards"][0]["due"], updated["today"])
+
+    def test_reading_positions_and_notes(self):
+        url = BASE + "/study-progress"
+        for book, page in [("anderson", 8), ("siddiqi", 20)]:
+            position = {"book": book, "page": page}
+            self.assertEqual(self.client.put(url + "/reading", json=position).status_code, 200)
+            self.assertEqual(self.client.post(url + "/cards", json={
+                "kind": "Reading", "original": "Same quote", "improved": "My lesson",
+                "position": position,
+            }).status_code, 200)
+        self.assertEqual(self.client.get(url + "/reading").json(), {"anderson": 8, "siddiqi": 20})
+        self.assertEqual(self.client.put(url + "/reading", json={"book": "siddiqi", "page": 950}).status_code, 422)
+        notes = [c for c in self.client.get(url).json()["cards"] if c["kind"] == "Reading"]
+        self.assertEqual(len(notes), 2)
+
+    def test_interview_progress_links_existing_recording(self):
+        entry = str(uuid4())
+        result = self.save(entry, lesson={"mode": "roleplay", "question": "Describe a project."},
+                           recordings={"audio1": ("attempt.webm", AUDIO, "audio/webm")})
+        self.assertEqual(result.status_code, 200, result.text)
+        overview = self.client.get(BASE + "/study-progress").json()
+        self.assertIn(entry, [item["id"] for item in overview["speaking"]])
+        self.assertEqual(overview["skill"], "Writing")
+        answer = self.client.get(BASE + "/study-progress/speaking/" + entry).json()
+        self.assertEqual(answer["recordings"], [1])
+        self.assertEqual(answer["original"], "The term was PD.")
+
+
 def tearDownModule():
     engine.dispose()
     _state.cleanup()

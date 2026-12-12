@@ -123,3 +123,27 @@ class LearningDriveSync(Base):
 
     kind = Column(String(24), primary_key=True)
     synced_at = Column(String, nullable=False)
+
+
+class StudyCard(Base):
+    __tablename__ = "study_cards"
+
+    id = Column(Integer, primary_key=True)
+    identity = Column(String(64), nullable=False, unique=True)
+    kind = Column(String(16), nullable=False)
+    original = Column(Text, nullable=False)
+    improved = Column(Text, nullable=False)
+    book = Column(String(16))
+    page = Column(Integer)
+    occurrences = Column(Integer, nullable=False)
+    streak = Column(Integer, nullable=False)
+    due = Column(String(10), nullable=False, index=True)
+    version = Column(Integer, nullable=False)
+
+
+class ReadingPosition(Base):
+    __tablename__ = "reading_positions"
+
+    book = Column(String(16), primary_key=True)
+    page = Column(Integer, nullable=False)
+    updated_at = Column(String, nullable=False)

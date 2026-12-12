@@ -24,6 +24,7 @@ from models import (ExternalLearningSession, LearningDriveSync, ModuleProgress, 
                     SavedInteraction, StudySession, TutorPractice, Vocabulary)
 from practice import ENTRY_FIELDS, PracticeFilter, PracticeInput, csv_cell, filtered_entries, write_practice, WIB
 from settings import BACKEND_DIR, book_path
+from study_progress import bank_voice_feedback
 
 router = APIRouter(prefix="/api/external-learning")
 DB = Annotated[Session, Depends(get_db)]
@@ -306,7 +307,10 @@ def context_markdown(context):
             "For technical_assessment use demonstrated, partial, or needs_review only when the original answer supports it. "
             "Use discussed for topics discussed without an assessable answer, or null when unsure. "
             "Remove empty example array items. "
-            "Make the JSON downloadable as a session result.\n\n"
+            "If Google Drive writing is available, save the JSON as plain text in a new Google Doc "
+            f"named Session-{context['session_id']} in my private Session Results folder "
+            "(https://drive.google.com/drive/folders/1jJoyme-pWsUWETmOxEoX9Y-YrSsIF88B). "
+            "Keep the document private. Otherwise make the JSON downloadable as a session result.\n\n"
             "```json\n" + json.dumps(example, ensure_ascii=False, indent=2) + "\n```\n\n"
             "## Learning context\n\n```json\n" +
             json.dumps(public_context, ensure_ascii=False, indent=2) + "\n```\n")
@@ -612,6 +616,7 @@ def confirm(data: Confirm, db: DB):
     entry.session_id = link_duration(db, row, data)
     write_practice(row.id, entry, db)
     add_vocabulary(db, data.result, data.vocabulary_indices)
+    bank_voice_feedback(db, data.result, data.vocabulary_indices)
     if data.schedule_review:
         add_review(db, row, data.result)
     row.imported_at = timestamp()

@@ -21,6 +21,7 @@ from settings import BACKEND_DIR, INDEX_PATH, book_path
 import subscription
 from external_learning import router as external_learning_router
 from tutor import router as tutor_router
+from study_progress import router as study_progress_router
 
 
 load_dotenv(BACKEND_DIR / ".env")
@@ -31,6 +32,7 @@ app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(practice_router)
 app.include_router(subscription.router)
 app.include_router(tutor_router)
+app.include_router(study_progress_router)
 app.include_router(external_learning_router)
 
 

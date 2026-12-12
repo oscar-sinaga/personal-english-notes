@@ -95,6 +95,15 @@
     return false;
   }
 
+  export function startPrompt(title, prompt, interview) {
+    mode = interview ? 'roleplay' : 'speaking';
+    useLesson({
+      mode, scenario: 'interviewer', question: prompt.slice(0, 800),
+      script: (interview ? 'You are interviewing for ' + title + '. ' : '') + prompt.slice(800, 3100)
+    }, undefined, title, title);
+    focusLesson();
+  }
+
   export function useExcerpt(source) {
     if (!reading) return false;
     if (source.book === sourceBook && source.page === sourcePage && source.excerpt === excerpt) return true;

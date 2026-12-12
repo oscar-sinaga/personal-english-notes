@@ -72,6 +72,15 @@
 
   async function refreshReports() {
     reports = await api('/results');
+    if (preview || reportText.trim() || !current || current.imported_at) return;
+    const matches = reports.filter(file => file.name.includes(current.session_id));
+    const file = matches.length === 1 ? matches[0] : reports.length === 1 ? reports[0] : null;
+    if (file) {
+      const candidate = await api('/results/' + file.id);
+      if (candidate.session.session_id === current.session_id && !preview && !reportText.trim()) {
+        usePreview(candidate);
+      }
+    }
   }
 
   export function open(topicId, source = null) {
