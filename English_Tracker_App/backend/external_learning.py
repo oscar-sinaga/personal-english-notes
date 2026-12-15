@@ -25,6 +25,7 @@ from models import (ExternalLearningSession, LearningDriveSync, ModuleProgress, 
 from practice import ENTRY_FIELDS, PracticeFilter, PracticeInput, csv_cell, filtered_entries, write_practice, WIB
 from settings import BACKEND_DIR, book_path
 from study_progress import bank_voice_feedback
+from syllabus import completed_topics, syllabus, walk
 
 router = APIRouter(prefix="/api/external-learning")
 DB = Annotated[Session, Depends(get_db)]
@@ -142,13 +143,6 @@ def now():
 
 def timestamp():
     return now().isoformat(timespec="seconds")
-
-
-@lru_cache(maxsize=1)
-def syllabus():
-    image_path = BACKEND_DIR / "syllabus.json"
-    return json.loads((image_path if image_path.exists()
-                       else BACKEND_DIR.parent / "frontend/src/syllabus.json").read_text())
 
 
 @lru_cache(maxsize=1)
@@ -347,7 +341,7 @@ def prepare(data: Prepare, db: DB):
         return prepared_context(existing)
     selected = next(((module["name"], chapter["name"]) for module in syllabus()
                      for chapter in module["children"]
-                     if data.topic in {chapter["id"], *(topic["id"] for topic in chapter["children"])}),
+                     if data.topic in {topic["id"] for topic in walk([chapter])}),
                     (None, None))
     reference = catalog_reference(data.reading)
     created = timestamp()
@@ -634,12 +628,19 @@ def retry_archive(session_id: UUID, db: DB):
     return archive_after_commit(db, find_session(db, session_id))
 
 
+def append_topics(lines, topics, depth=0):
+    for topic in topics:
+        lines.append("  " * depth + "- " + topic["name"])
+        append_topics(lines, topic.get("children", []), depth + 1)
+
+
 def course_markdown():
     lines = ["# Course Syllabus"]
     for module in syllabus():
         lines.extend(["", "## " + module["name"]])
         for chapter in module["children"]:
-            lines.extend(["", "### " + chapter["name"], "", *["- " + topic["name"] for topic in chapter["children"]]])
+            lines.extend(["", "### " + chapter["name"], ""])
+            append_topics(lines, chapter["children"])
     return "\n".join(lines) + "\n"
 
 
@@ -668,8 +669,9 @@ def progress(db):
                         .group_by(func.substr(StudySession.created_at, 1, 10))).all()
     week_start = now().date() - timedelta(days=now().weekday())
     weekly = {day: minutes for day, minutes in totals if week_start.isoformat() <= day <= now().date().isoformat()}
-    studied = list(db.scalars(select(ModuleProgress.module_name).where(ModuleProgress.is_completed.is_(True))
-                              .order_by(ModuleProgress.module_name)))
+    studied = completed_topics(dict(db.execute(
+        select(ModuleProgress.module_name, ModuleProgress.is_completed)
+    ).all()))
     counts = dict(db.execute(select(PracticeEntry.skill, func.count()).where(
         PracticeEntry.status == "completed", PracticeEntry.context == "Study"
     ).group_by(PracticeEntry.skill)).all())

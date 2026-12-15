@@ -162,3 +162,7 @@ Pelajari [otorisasi, pemasangan, dan rollback broker Drive](../deploy/tencent/GO
 Buka **ChatGPT Voice Practice**. Aplikasi memeriksa Drive pribadi saat dibuka. Pilih **Prepare** untuk menyiapkan sesi dan menyinkronkan CURRENT_CONTEXT.md jika sinkronisasi aktif. Gunakan konteks terbaru untuk belajar, lalu simpan laporan JSON sesi di Session Results. Buka **Import result** untuk melihat hasil di Drive. Tinjau isi dan waktu belajar sebelum mengonfirmasi penyimpanan ke Journal. Berkas yang berhasil diproses dipindahkan ke arsip bila tersedia. Impor ulang ID sesi yang sama tidak menggandakan latihan.
 
 Jika Drive tidak tersedia, salin konteks dari layar sesi, lalu unggah .json atau tempel teks JSON lewat **Import result → Import ChatGPT Learning Result**. Pertahankan session_id dari sesi yang disiapkan. Periksa pratinjau sebelum menyimpan. Fitur ini tetap bekerja tanpa Drive.
+
+### Progres subbagian Anderson
+
+Di **Dashboard → Course syllabus**, klik judul yang memiliki panah untuk membuka bagian di bawahnya. Contohnya **1.3 The Risk Lexicon → 1.3.1 What is . . .? → 1.3.1.1 Credit Intelligence**. Centang satu subbagian untuk menandainya selesai. Centang induk mengubah seluruh subbagian sekaligus. Tanda garis pada centang induk berarti sebagian subbagian selesai. Angka **Course completed** menghitung topik utama setelah seluruh turunannya selesai. Centang topik yang sudah tercatat sebelum pembaruan berlaku untuk turunannya sampai kamu mengubahnya.

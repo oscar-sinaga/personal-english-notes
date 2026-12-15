@@ -205,6 +205,24 @@ class GuidedTests(unittest.TestCase):
         self.assertEqual(answer["original"], "The term was PD.")
 
 
+    def test_syllabus_can_track_nested_sections_independently(self):
+        sections = self.client.get(BASE + "/syllabus").json()
+        root = next(section for section in sections[0]["children"][0]["children"]
+                    if section["id"] == "1.3 The Risk Lexicon")
+        first = root["children"][0]
+        self.assertTrue(first["id"].startswith("1.3.1 "))
+        self.assertTrue(first["children"][0]["id"].startswith("1.3.1.1 "))
+        path = BASE + "/progress/branch"
+        response = self.client.put(path, json={"module_name": first["id"], "is_completed": True})
+        self.assertEqual(response.status_code, 200, response.text)
+        flags = response.json()
+        self.assertEqual(flags, {item["id"]: True for item in [first, *first["children"]]})
+        self.assertNotIn(root["id"], flags)
+        self.assertEqual(self.client.put(path, json={
+            "module_name": "Invalid syllabus entry", "is_completed": True,
+        }).status_code, 404)
+
+
 def tearDownModule():
     engine.dispose()
     _state.cleanup()

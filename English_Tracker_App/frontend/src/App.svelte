@@ -1,6 +1,6 @@
 <script>
   import { onMount, tick } from 'svelte';
-  import syllabusData from './syllabus.json';
+  import baseSyllabus from './syllabus.json';
   import { marked } from 'marked';
   import DOMPurify from 'dompurify';
   import markedKatex from 'marked-katex-extension';
@@ -35,19 +35,36 @@
     });
   }
 
+  let syllabusData = baseSyllabus;
   let progressMap = {};
   let expandedBlocks = {};
   let expandedChapters = {};
-
-  let pendingProgress = new Set();
+  let expandedTopics = {};
+  let savingProgress = false;
+  let progressReady = false;
   let progressStatus = '';
-  const topicGroups = syllabusData.map(block => ({
-    label: block.name,
-    topics: [block, ...block.children.flatMap(chapter => [chapter, ...chapter.children])],
-  }));
-  const topicNames = Object.fromEntries(topicGroups.flatMap(group => group.topics.map(topic => [topic.id, topic.name])));
-  const courseTopics = syllabusData.flatMap(group => group.children.flatMap(chapter =>
+
+  function listTopics(node) {
+    return [node, ...(node.children || []).flatMap(listTopics)];
+  }
+  $: topicGroups = syllabusData.map(block => ({ label: block.name, topics: listTopics(block) }));
+  $: topicNames = Object.fromEntries(topicGroups.flatMap(group => group.topics.map(topic => [topic.id, topic.name])));
+  $: courseTopics = syllabusData.flatMap(group => group.children.flatMap(chapter =>
     chapter.children.length ? chapter.children : [chapter]));
+
+  function courseProgress(topics, savedFlags) {
+    const statuses = {};
+    function visit(node, inherited = false) {
+      const marked = savedFlags[node.id] ?? inherited;
+      const children = (node.children || []).map(child => visit(child, marked));
+      const complete = children.length ? children.every(state => state.complete) : marked;
+      const partial = !complete && children.some(state => state.complete || state.partial);
+      return statuses[node.id] = { complete, partial };
+    }
+    topics.forEach(topic => visit(topic));
+    return statuses;
+  }
+  $: topicProgress = courseProgress(courseTopics, progressMap);
 
   let timerActive = false;
   let timerMinutes = 20;
@@ -336,13 +353,15 @@
 
   async function fetchProgress() {
     try {
-      const res = await fetch(`${API_URL}/progress`);
-      const data = await res.json();
-      if (data && data.length > 0) {
-        data.forEach(d => { progressMap[d.module_name] = d.is_completed; });
-        progressMap = progressMap; 
-      }
-    } catch (e) { console.error("Failed to fetch progress.", e); }
+      const [sections, entries] = await Promise.all([
+        requestJson('/syllabus'), requestJson('/progress')
+      ]);
+      syllabusData = sections;
+      progressMap = Object.fromEntries(entries.map(entry => [entry.module_name, entry.is_completed]));
+      progressReady = true;
+    } catch (error) {
+      progressStatus = 'Could not load the syllabus. Reload to try again.';
+    }
   }
 
   async function fetchVocab() {
@@ -442,24 +461,25 @@
     }
   }
 
-  async function toggleNode(id) {
-    if (pendingProgress.has(id)) return;
-    const newState = !(progressMap[id] || false);
-    pendingProgress = new Set(pendingProgress).add(id);
-    progressMap = { ...progressMap, [id]: newState };
+  async function toggleNode(node) {
+    if (!progressReady || savingProgress) return;
+    const next = !topicProgress[node.id].complete;
+    const previous = progressMap;
+    savingProgress = true;
     progressStatus = '';
+    progressMap = { ...progressMap, ...Object.fromEntries(listTopics(node).map(topic => [topic.id, next])) };
     try {
-      await requestJson('/progress', {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ module_name: id, is_completed: newState })
+      const confirmed = await requestJson('/progress/branch', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ module_name: node.id, is_completed: next })
       });
+      progressMap = { ...previous, ...confirmed };
     } catch (error) {
-      progressMap = { ...progressMap, [id]: !newState };
+      progressMap = previous;
       progressStatus = error.message;
     } finally {
-      pendingProgress.delete(id);
-      pendingProgress = new Set(pendingProgress);
+      savingProgress = false;
     }
   }
 
@@ -1063,7 +1083,7 @@
     }
   }
 
-  $: completedNodes = courseTopics.filter(topic => progressMap[topic.id]).length;
+  $: completedNodes = courseTopics.filter(topic => topicProgress[topic.id].complete).length;
   $: progressPercent = courseTopics.length ? Math.round(completedNodes * 100 / courseTopics.length) : 0;
 </script>
 
@@ -1084,6 +1104,32 @@
   <Lexicon terms={vocabularies} bind:term={newTerm} bind:definition={newDef} status={vocabStatus}
     {aiEnabled} askingAI={isAskingAI} saving={savingVocab} exporting={isExportingPDF}
     add={addVocab} ask={askAIVocab} listen={playAudio} download={exportVocabPDF} />
+{/snippet}
+
+{#snippet syllabusItem(item)}
+  {@const state = topicProgress[item.id]}
+  {@const children = item.children || []}
+  <div class="flex min-h-10 items-center gap-2 py-1 text-sm text-slate-300">
+    <input type="checkbox" id={`syllabus-${encodeURIComponent(item.id)}`} class="size-4 shrink-0 accent-teal-400" aria-label={item.name}
+      checked={state.complete} indeterminate={state.partial} disabled={!progressReady || savingProgress}
+      on:change={() => toggleNode(item)} />
+    {#if children.length}
+      <button type="button" class="min-w-0 flex-1 cursor-pointer rounded px-1 py-1.5 text-left wrap-anywhere hover:bg-slate-800"
+        aria-expanded={!!expandedTopics[item.id]}
+        on:click={() => expandedTopics[item.id] = !expandedTopics[item.id]}>
+        <span aria-hidden="true" class="mr-1 text-slate-400">{expandedTopics[item.id] ? '▾' : '▸'}</span>{item.name}
+      </button>
+    {:else}
+      <label for={`syllabus-${encodeURIComponent(item.id)}`} class="min-w-0 cursor-pointer wrap-anywhere">{item.name}</label>
+    {/if}
+  </div>
+  {#if children.length && expandedTopics[item.id]}
+    <div class="ml-2 border-l border-slate-700 pl-2">
+      {#each children as child (child.id)}
+        {@render syllabusItem(child)}
+      {/each}
+    </div>
+  {/if}
 {/snippet}
 
 {#snippet manualPractice()}
@@ -1318,11 +1364,7 @@
                   {/if}
                   <div id={'chapter-' + blockIndex + '-' + chapterIndex} hidden={chapter.children.length && !expandedChapters[chapter.id]}>
                     {#each chapter.children.length ? chapter.children : [chapter] as item (item.id)}
-                      <label class="flex min-h-11 cursor-pointer items-center gap-2 py-2 text-sm text-slate-300">
-                        <input type="checkbox" class="size-4 shrink-0 accent-teal-400" checked={!!progressMap[item.id]}
-                          disabled={pendingProgress.has(item.id)} on:change={() => toggleNode(item.id)} />
-                        {item.name}
-                      </label>
+                      {@render syllabusItem(item)}
                     {/each}
                   </div>
                 {/each}

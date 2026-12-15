@@ -1,5 +1,6 @@
 from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, Response
 from fastapi.responses import FileResponse
+from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field
 from deep_translator import GoogleTranslator
@@ -22,6 +23,7 @@ import subscription
 from external_learning import router as external_learning_router
 from tutor import router as tutor_router
 from study_progress import router as study_progress_router
+from syllabus import syllabus, walk
 
 
 load_dotenv(BACKEND_DIR / ".env")
@@ -113,6 +115,26 @@ def update_progress(update: ProgressUpdate, db: Session = Depends(get_db)):
     db.refresh(record)
     return record
 
+
+
+@app.get("/api/syllabus")
+def get_syllabus():
+    return syllabus()
+
+
+@app.put("/api/progress/branch")
+def update_progress_branch(update: ProgressUpdate, db: Session = Depends(get_db)):
+    branch = next((node for node in walk(syllabus()) if node["id"] == update.module_name), None)
+    if branch is None:
+        raise HTTPException(404, "Syllabus topic unavailable.")
+    changed = {node["id"]: update.is_completed for node in walk([branch])}
+    stmt = insert(models.ModuleProgress)
+    # All descendant flags change in the same transaction.
+    db.execute(stmt.on_conflict_do_update(
+        index_elements=["module_name"], set_={"is_completed": stmt.excluded.is_completed}
+    ), [{"module_name": topic, "is_completed": state} for topic, state in changed.items()])
+    db.commit()
+    return changed
 
 
 @app.get("/api/vocabulary")
